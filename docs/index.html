@@ -536,7 +536,7 @@
     let questionIndex = 0;
     let activeTab = "Overview";
     let toastTimer;
-    const tabNames = ["Overview", "Architecture", "Bugs", "Docs", "Tests", "Chat", "Viva", "Dashboard", "Code Lab"];
+    const tabNames = ["Overview", "Architecture", "Bugs", "Docs", "Tests", "Chat", "Viva", "Dashboard", "Code Lab", "AI Debugger"];
 
     function el(tag, text, parent = $("view"), className = "") {
       const element = document.createElement(tag);
@@ -1068,6 +1068,45 @@
         run.onclick = loading(run, "Running…", execute("check"));
         repair.onclick = loading(repair, "Repairing…", execute("repair"));
         el("p", "Code Lab executes your snippet on this computer. Only run code you trust.", card, "warning");
+      },
+      "AI Debugger"() {
+        const card = el("section", "", $("view"), "card");
+        el("h2", "Debug code with AI", card);
+        el("p", "Paste buggy code and optionally add its error message or describe the unexpected behavior.", card, "muted small");
+        const codeLabel = el("label", "Code", card, "field-label");
+        codeLabel.htmlFor = "debug-code";
+        const code = el("textarea", "", card);
+        code.id = "debug-code";
+        code.rows = 10;
+        code.placeholder = "Paste the code that needs debugging";
+        code.setAttribute("spellcheck", "false");
+        const errorLabel = el("label", "Error or expected behavior", card, "field-label");
+        errorLabel.htmlFor = "debug-error";
+        errorLabel.style.display = "block";
+        errorLabel.style.marginTop = "14px";
+        const error = el("textarea", "", card);
+        error.id = "debug-error";
+        error.rows = 4;
+        error.placeholder = "Paste the traceback or explain what went wrong";
+        error.setAttribute("spellcheck", "false");
+        const output = el("div", "", card, "output");
+        const debug = button("Debug with AI", null, card, "secondary");
+        debug.onclick = loading(debug, "Debugging…", async () => {
+          if (!code.value.trim()) {
+            output.className = "output error";
+            output.textContent = "Enter the code you want to debug.";
+            return;
+          }
+          output.className = "output";
+          output.textContent = "Analyzing code…";
+          const result = await api("/api/ai/debug", {
+            code: code.value,
+            error: error.value,
+            language: $("lang").value
+          });
+          output.textContent = result.text || "The AI returned an empty response.";
+        });
+        el("p", "Do not paste secrets or private source code. AI debugging requires the local app or a hosted Flask backend with an API key.", card, "warning");
       }
     };
 
