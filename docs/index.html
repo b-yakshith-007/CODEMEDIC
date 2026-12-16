@@ -1,0 +1,1079 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>CodeMedic AI — Understand your code</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --panel: #111a2e;
+      --panel-raised: #17233a;
+      --border: #263650;
+      --text: #e8eef8;
+      --muted: #9aaac1;
+      --teal: #5eead4;
+      --teal-dark: #0f766e;
+      --blue: #93c5fd;
+      --red: #fca5a5;
+      --green: #86efac;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 12% 0%, rgba(20, 184, 166, .13), transparent 34rem),
+        radial-gradient(ellipse at 96% 14%, rgba(59, 130, 246, .10), transparent 30rem),
+        var(--bg);
+    }
+    button, input, select, textarea { font: inherit; }
+    button { color: inherit; }
+    a { color: var(--teal); }
+    .shell { width: min(1120px, calc(100% - 36px)); margin: 0 auto; padding: 34px 0 56px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 42px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .topbar-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .brand-mark {
+      display: grid;
+      width: 42px;
+      height: 42px;
+      place-items: center;
+      border: 1px solid rgba(94, 234, 212, .35);
+      border-radius: 13px;
+      color: var(--teal);
+      background: rgba(20, 184, 166, .12);
+      font-size: 15px;
+      font-weight: 850;
+      letter-spacing: -.06em;
+    }
+    .brand-name { font-size: 15px; font-weight: 750; letter-spacing: -.02em; }
+    .brand-caption { margin-top: 2px; color: var(--muted); font-size: 12px; }
+    .hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(230px, .75fr); align-items: center; gap: 20px; margin: 0 0 25px; }
+    .eyebrow {
+      margin: 0 0 11px;
+      color: var(--teal);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+    h1 { margin: 0; font-size: clamp(32px, 5vw, 52px); line-height: 1.06; letter-spacing: -.055em; }
+    .hero-copy { max-width: 620px; margin: 15px 0 0; color: var(--muted); font-size: 16px; line-height: 1.7; }
+    .hero-art {
+      position: relative;
+      display: grid;
+      min-height: 220px;
+      place-items: center;
+      perspective: 700px;
+      isolation: isolate;
+    }
+    .hero-art::before {
+      position: absolute;
+      z-index: -1;
+      width: 180px;
+      height: 180px;
+      border-radius: 50%;
+      background: rgba(20, 184, 166, .16);
+      content: "";
+      filter: blur(40px);
+    }
+    .orbit {
+      position: absolute;
+      width: 215px;
+      height: 106px;
+      border: 1px solid rgba(94, 234, 212, .28);
+      border-radius: 50%;
+      transform: rotateX(68deg) rotateZ(-22deg);
+      animation: orbit-drift 14s linear infinite;
+    }
+    .orbit.second {
+      width: 180px;
+      height: 142px;
+      border-color: rgba(147, 197, 253, .25);
+      transform: rotateY(67deg) rotateZ(20deg);
+      animation-direction: reverse;
+      animation-duration: 19s;
+    }
+    .code-cube {
+      position: relative;
+      width: 86px;
+      height: 86px;
+      transform-style: preserve-3d;
+      animation: cube-drift 18s linear infinite;
+    }
+    .cube-face {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(94, 234, 212, .55);
+      color: #b9fff4;
+      background: rgba(15, 42, 57, .72);
+      box-shadow: inset 0 0 25px rgba(45, 212, 191, .12);
+      font: 800 24px ui-monospace, SFMono-Regular, Consolas, monospace;
+      backface-visibility: visible;
+    }
+    .cube-front { transform: translateZ(43px); }
+    .cube-back { transform: rotateY(180deg) translateZ(43px); }
+    .cube-right { transform: rotateY(90deg) translateZ(43px); }
+    .cube-left { transform: rotateY(-90deg) translateZ(43px); }
+    .cube-top { transform: rotateX(90deg) translateZ(43px); }
+    .cube-bottom { transform: rotateX(-90deg) translateZ(43px); }
+    .float-tag {
+      position: absolute;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 8px 10px;
+      color: #c8d8ec;
+      background: rgba(10, 19, 36, .86);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, .24);
+      font: 11px ui-monospace, SFMono-Regular, Consolas, monospace;
+      animation: tag-float 4s ease-in-out infinite;
+    }
+    .float-tag.tag-left { top: 34px; left: 3%; color: var(--teal); animation-delay: -1.3s; }
+    .float-tag.tag-right { right: 0; bottom: 32px; color: var(--blue); animation-delay: -.6s; }
+    @keyframes cube-drift {
+      from { transform: rotateX(-22deg) rotateY(0deg); }
+      to { transform: rotateX(338deg) rotateY(360deg); }
+    }
+    @keyframes orbit-drift { to { rotate: 360deg; } }
+    @keyframes tag-float { 50% { translate: 0 -7px; } }
+    @keyframes modal-enter { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes toast-enter { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: linear-gradient(145deg, rgba(22, 33, 54, .97), rgba(15, 24, 42, .97));
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .18);
+    }
+    .import-panel { padding: clamp(18px, 3vw, 28px); }
+    .panel-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
+    h2, h3, p { overflow-wrap: anywhere; }
+    .panel-heading h2 { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+    .panel-heading p { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .limit-chip, .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 10px;
+      color: #c7d4e7;
+      background: rgba(8, 15, 29, .45);
+      font-size: 11px;
+      white-space: nowrap;
+    }
+    .import-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 14px; }
+    .drop-zone {
+      display: flex;
+      min-height: 150px;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 1px dashed #45617c;
+      border-radius: 14px;
+      padding: 20px;
+      text-align: center;
+      background: rgba(7, 14, 28, .38);
+      transition: border-color .16s ease, background .16s ease, transform .16s ease;
+    }
+    .drop-zone.dragging { border-color: var(--teal); background: rgba(20, 184, 166, .09); transform: scale(1.005); }
+    .upload-icon { margin-bottom: 9px; color: var(--teal); font-size: 25px; line-height: 1; }
+    .drop-zone strong { font-size: 14px; }
+    .drop-zone p { margin: 5px 0 11px; color: var(--muted); font-size: 12px; }
+    .zip-name { max-width: 100%; margin-top: 8px; overflow: hidden; color: var(--blue); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+    .visually-hidden:focus-visible + .focus-proxy { outline: 2px solid var(--teal); outline-offset: 3px; }
+    .import-side { display: flex; flex-direction: column; gap: 14px; }
+    .source-card { display: flex; min-height: 150px; flex-direction: column; justify-content: center; gap: 10px; border: 1px solid var(--border); border-radius: 14px; padding: 17px; background: rgba(7, 14, 28, .38); }
+    .source-card label, .field-label { color: #cbd7e8; font-size: 12px; font-weight: 700; }
+    .field-row { display: flex; gap: 8px; }
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid #334761;
+      border-radius: 10px;
+      padding: 11px 12px;
+      color: var(--text);
+      background: #0a1324;
+      outline: none;
+    }
+    input::placeholder, textarea::placeholder { color: #71819a; }
+    input:focus, select:focus, textarea:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(94, 234, 212, .11); }
+    .language-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 12px; }
+    .language-row select { width: auto; min-width: 130px; padding: 8px 10px; }
+    .button {
+      display: inline-flex;
+      min-height: 40px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 9px 14px;
+      color: #06201d;
+      background: var(--teal);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: filter .15s ease, transform .15s ease, border-color .15s ease;
+    }
+    .button:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+    .button:focus-visible, .tab:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+    .button:disabled { cursor: wait; opacity: .65; }
+    .button.secondary { border-color: #3a506b; color: var(--text); background: #192840; }
+    .button.ghost { border-color: var(--border); color: #cad7e9; background: transparent; }
+    .button.danger-soft { border-color: rgba(248, 113, 113, .32); color: var(--red); background: rgba(127, 29, 29, .17); }
+    .status { margin: 14px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .status[hidden] { display: none; }
+    .status.error { color: var(--red); }
+    .status.success { color: var(--green); }
+    .privacy-note { display: flex; align-items: flex-start; gap: 9px; margin: 17px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .privacy-note span:first-child { color: var(--blue); }
+    .privacy-link { border: 0; padding: 0; color: var(--teal); background: transparent; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .workspace { margin-top: 27px; }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      border-bottom: 1px solid var(--border);
+      padding: 0 2px 9px;
+      scrollbar-width: thin;
+    }
+    .tab {
+      flex: 0 0 auto;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      padding: 9px 12px;
+      color: var(--muted);
+      background: transparent;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tab:hover { color: var(--text); background: rgba(255, 255, 255, .04); }
+    .tab[aria-selected="true"] { border-color: rgba(94, 234, 212, .2); color: var(--teal); background: rgba(20, 184, 166, .1); }
+    .view { min-height: 310px; padding-top: 17px; }
+    .view:focus { outline: none; }
+    .card { margin-bottom: 14px; border: 1px solid var(--border); border-radius: 15px; padding: clamp(16px, 2.5vw, 22px); background: rgba(17, 26, 46, .78); }
+    .card h2, .card h3 { margin: 0 0 9px; }
+    .card h2 { font-size: 18px; letter-spacing: -.025em; }
+    .card h3 { font-size: 15px; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12px; line-height: 1.6; }
+    .stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; margin: 16px 0; }
+    .stat { border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: rgba(4, 10, 22, .35); }
+    .stat-value { display: block; color: var(--teal); font-size: 22px; font-weight: 800; letter-spacing: -.04em; }
+    .stat-label { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .file-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 10px; }
+    .file-toolbar input { max-width: 350px; padding: 9px 11px; font-size: 12px; }
+    .file-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .file-item { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: rgba(5, 12, 24, .38); }
+    .file-item strong { overflow: hidden; font-size: 12px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+    .file-item span { flex: 0 0 auto; color: var(--muted); font-size: 10px; }
+    .action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin: 12px 0; }
+    .output {
+      min-height: 45px;
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 13px;
+      color: #d7e3f4;
+      background: #091222;
+      font-size: 13px;
+      line-height: 1.65;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+    .output:empty { display: none; }
+    .output.error { border-color: rgba(248, 113, 113, .35); color: var(--red); }
+    .output.success { border-color: rgba(74, 222, 128, .27); color: var(--green); }
+    pre { max-width: 100%; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .code-output { border: 1px solid var(--border); border-radius: 11px; padding: 13px; color: #d7e3f4; background: #091222; font: 12px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .result-line { margin: 7px 0; border-radius: 8px; padding: 9px 10px; background: rgba(255, 255, 255, .035); font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+    .result-line.pass { color: var(--green); }
+    .result-line.fail { color: var(--red); }
+    .warning { border-left: 3px solid #fbbf24; border-radius: 0 9px 9px 0; padding: 10px 12px; color: #fce7a8; background: rgba(120, 83, 12, .16); font-size: 12px; line-height: 1.6; }
+    .graph { display: block; width: 100%; max-height: 460px; border: 1px solid var(--border); border-radius: 12px; background: #091222; }
+    .graph text { fill: #dce8f8; font: 11px ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .graph-node { cursor: pointer; }
+    .graph-node:focus { outline: none; }
+    .graph-node:focus circle { stroke: white; stroke-width: 3; }
+    .score-row { display: grid; grid-template-columns: 80px 1fr 42px; align-items: center; gap: 12px; margin: 11px 0; color: var(--muted); font-size: 12px; }
+    .score-track { height: 8px; overflow: hidden; border-radius: 99px; background: #25334b; }
+    .score-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, #14b8a6, #5eead4); }
+    .footer { margin-top: 26px; color: #75859d; font-size: 11px; line-height: 1.6; text-align: center; }
+    .modal {
+      width: min(560px, calc(100% - 28px));
+      max-height: min(80vh, 720px);
+      overflow: auto;
+      border: 1px solid #38506b;
+      border-radius: 18px;
+      padding: 0;
+      color: var(--text);
+      background: #101a2d;
+      box-shadow: 0 28px 100px rgba(0, 0, 0, .55);
+    }
+    .modal[open] { animation: modal-enter .22s ease-out both; }
+    .modal::backdrop { background: rgba(3, 8, 18, .72); backdrop-filter: blur(7px); }
+    .modal-content { padding: clamp(20px, 5vw, 30px); }
+    .modal-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+    .modal-header h2 { margin: 0; font-size: 22px; letter-spacing: -.035em; }
+    .modal-header p { margin: 7px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .modal-close { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border: 1px solid var(--border); border-radius: 10px; color: var(--muted); background: #0b1425; font-size: 20px; cursor: pointer; }
+    .tour-steps { display: grid; gap: 10px; margin: 22px 0; }
+    .tour-step { display: grid; grid-template-columns: 32px 1fr; gap: 11px; border: 1px solid var(--border); border-radius: 12px; padding: 13px; background: rgba(5, 12, 24, .4); }
+    .tour-number { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid rgba(94, 234, 212, .3); border-radius: 9px; color: var(--teal); background: rgba(20, 184, 166, .1); font-size: 12px; font-weight: 800; }
+    .tour-step strong { font-size: 13px; }
+    .tour-step p { margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    .toast {
+      position: fixed;
+      z-index: 20;
+      right: max(18px, env(safe-area-inset-right));
+      bottom: max(18px, env(safe-area-inset-bottom));
+      display: flex;
+      width: min(390px, calc(100% - 36px));
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      border: 1px solid #3b5a68;
+      border-radius: 13px;
+      padding: 13px 14px;
+      color: var(--text);
+      background: #14283a;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, .4);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .toast[hidden] { display: none; }
+    .toast.show { animation: toast-enter .2s ease-out both; }
+    .toast.error { border-color: rgba(248, 113, 113, .45); background: #321c29; }
+    .toast-close { flex: 0 0 auto; border: 0; color: var(--muted); background: transparent; font-size: 18px; cursor: pointer; }
+
+    @media (max-width: 720px) {
+      .shell { width: min(100% - 24px, 560px); padding-top: 22px; }
+      .topbar { margin-bottom: 31px; }
+      .hero-art { display: none; }
+      .hero { display: block; }
+      .import-grid { grid-template-columns: 1fr; }
+      .source-card { min-height: auto; }
+      .view { min-height: 260px; }
+    }
+    @media (max-width: 480px) {
+      .shell { width: calc(100% - 20px); }
+      .topbar { align-items: flex-start; }
+      .topbar-actions { flex-direction: column; align-items: flex-end; }
+      .topbar-actions .button { min-height: 34px; padding: 7px 9px; font-size: 11px; }
+      .hero-copy { font-size: 14px; }
+      .panel-heading { flex-direction: column; }
+      .limit-chip { align-self: flex-start; }
+      .field-row { flex-direction: column; }
+      .field-row .button { width: 100%; }
+      .stat-grid { grid-template-columns: 1fr; }
+      .stat { display: flex; align-items: center; justify-content: space-between; }
+      .stat-label { margin-top: 0; text-align: right; }
+      .file-list { grid-template-columns: 1fr; }
+      .file-toolbar { align-items: stretch; flex-direction: column; }
+      .file-toolbar input { max-width: none; }
+      .score-row { grid-template-columns: 64px 1fr 36px; gap: 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">CM</div>
+        <div>
+          <div class="brand-name">CodeMedic AI</div>
+          <div class="brand-caption">Your codebase, made easier to understand</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="launch-tour" class="button ghost" type="button" aria-haspopup="dialog" aria-controls="tour-dialog">Quick tour</button>
+        <button id="open-safety" class="button ghost" type="button" aria-haspopup="dialog" aria-controls="safety-dialog">Data &amp; safety</button>
+      </div>
+    </header>
+
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy-block">
+        <p class="eyebrow">Code understanding workspace</p>
+        <h1 id="page-title">Get to know your code.</h1>
+        <p class="hero-copy">Explore project structure, spot common issues, generate study notes, and test Python snippets from one focused workspace.</p>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="orbit"></div>
+        <div class="orbit second"></div>
+        <div class="code-cube">
+          <span class="cube-face cube-front">{ }</span>
+          <span class="cube-face cube-back">fn</span>
+          <span class="cube-face cube-right">AI</span>
+          <span class="cube-face cube-left">&lt;/&gt;</span>
+          <span class="cube-face cube-top">01</span>
+          <span class="cube-face cube-bottom">;</span>
+        </div>
+        <span class="float-tag tag-left">trace()</span>
+        <span class="float-tag tag-right">build · learn · ship</span>
+      </div>
+    </section>
+
+    <section class="panel import-panel" aria-labelledby="import-title">
+      <div class="panel-heading">
+        <div>
+          <h2 id="import-title">Bring in a project</h2>
+          <p>Analyze a source ZIP or a public GitHub repository. No files are extracted to disk.</p>
+        </div>
+        <span class="limit-chip">ZIP limit · 8 MB</span>
+      </div>
+
+      <div class="import-grid">
+        <div id="drop-zone" class="drop-zone">
+          <span class="upload-icon" aria-hidden="true">↑</span>
+          <strong>Drop a project ZIP here</strong>
+          <p>Or browse for a ZIP file on your computer</p>
+          <input class="visually-hidden" type="file" id="zip" accept=".zip,application/zip" aria-label="Choose a project ZIP file">
+          <label for="zip" class="button secondary focus-proxy">Choose ZIP file</label>
+          <span id="zip-name" class="zip-name" aria-live="polite"></span>
+        </div>
+        <div class="import-side">
+          <form id="github-form" class="source-card">
+            <label for="github-url">Analyze a public GitHub repository</label>
+            <div class="field-row">
+              <input id="github-url" type="url" autocomplete="url" placeholder="https://github.com/owner/repo" aria-label="Public GitHub repository URL">
+              <button class="button" type="submit">Analyze repo</button>
+            </div>
+          </form>
+          <div class="language-row">
+            <label for="lang">Response language</label>
+            <select id="lang">
+              <option>English</option>
+              <option>Kannada</option>
+              <option>Hindi</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite" hidden></p>
+      <p class="privacy-note"><span aria-hidden="true">ⓘ</span><span>Uploaded source is analyzed in memory. <button id="open-safety-note" class="privacy-link" type="button" aria-haspopup="dialog" aria-controls="safety-dialog">See how your code is handled</button>. Don't upload private or secret data.</span></p>
+    </section>
+
+    <section id="workspace" class="workspace" hidden aria-label="Project workspace">
+      <nav id="nav" class="tabs" role="tablist" aria-label="Project tools"></nav>
+      <section id="view" class="view" role="tabpanel" tabindex="0" aria-live="polite"></section>
+    </section>
+
+    <footer class="footer">CodeMedic runs locally. Code Lab executes pasted code with your user permissions — run only code you trust, and do not host this app publicly.</footer>
+  </main>
+
+  <dialog id="tour-dialog" class="modal" aria-labelledby="tour-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">A 30-second tour</p>
+          <h2 id="tour-title">Your codebase, decoded.</h2>
+          <p>Start with a project, then follow the connections from overview to understanding.</p>
+        </div>
+        <button class="modal-close" type="button" data-close-dialog aria-label="Close quick tour">×</button>
+      </div>
+      <div class="tour-steps">
+        <div class="tour-step"><span class="tour-number">01</span><div><strong>Bring in your code</strong><p>Choose a ZIP or analyze a public GitHub repository.</p></div></div>
+        <div class="tour-step"><span class="tour-number">02</span><div><strong>Explore the map</strong><p>Review files, dependencies, likely issues, docs, and test starters.</p></div></div>
+        <div class="tour-step"><span class="tour-number">03</span><div><strong>Practice and learn</strong><p>Ask questions, try a viva, or test a small Python snippet in Code Lab.</p></div></div>
+      </div>
+      <p class="warning">Code Lab runs pasted Python code with your account permissions. Only run code you trust.</p>
+      <div class="modal-actions"><button class="button" type="button" data-close-dialog>Got it</button></div>
+    </div>
+  </dialog>
+
+  <dialog id="safety-dialog" class="modal" aria-labelledby="safety-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <p class="eyebrow">Privacy &amp; safe use</p>
+          <h2 id="safety-title">Know where your code goes.</h2>
+          <p>This app is intended for local use on your own computer.</p>
+        </div>
+        <button class="modal-close" type="button" data-close-dialog aria-label="Close data and safety">×</button>
+      </div>
+      <div class="tour-steps">
+        <div class="tour-step"><span class="tour-number">01</span><div><strong>Local API guardrails</strong><p>The server accepts loopback clients, checks browser request origins, and throttles API bursts. This is not an account login or network firewall.</p></div></div>
+        <div class="tour-step"><span class="tour-number">02</span><div><strong>Project analysis</strong><p>ZIP contents are read in memory and are not extracted to disk. Public GitHub repositories are downloaded for analysis.</p></div></div>
+        <div class="tour-step"><span class="tour-number">03</span><div><strong>AI features are external</strong><p>When an API key is configured, relevant code and prompts are sent to the configured AI service. Don't submit secrets or private source.</p></div></div>
+        <div class="tour-step"><span class="tour-number">04</span><div><strong>Code Lab executes code</strong><p>Pasted snippets run on your computer with your permissions. Review code before running it, and never host this app publicly.</p></div></div>
+      </div>
+      <div class="modal-actions"><button class="button" type="button" data-close-dialog>Understood</button></div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden>
+    <span id="toast-message"></span>
+    <button id="dismiss-toast" class="toast-close" type="button" aria-label="Dismiss notification">×</button>
+  </div>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    let P = null;
+    let Q = [];
+    let questionIndex = 0;
+    let activeTab = "Overview";
+    let toastTimer;
+    const tabNames = ["Overview", "Architecture", "Bugs", "Docs", "Tests", "Chat", "Viva", "Dashboard", "Code Lab"];
+
+    function el(tag, text, parent = $("view"), className = "") {
+      const element = document.createElement(tag);
+      if (text !== undefined && text !== null) element.textContent = text;
+      if (className) element.className = className;
+      parent.append(element);
+      return element;
+    }
+
+    function button(text, onClick, parent = $("view"), variant = "") {
+      const element = el("button", text, parent, `button ${variant}`.trim());
+      element.type = "button";
+      element.addEventListener("click", onClick);
+      return element;
+    }
+
+    function setStatus(message, kind = "") {
+      const status = $("status");
+      status.textContent = message;
+      status.className = `status ${kind}`.trim();
+      status.hidden = !message;
+    }
+
+    function notify(message, kind = "") {
+      const toast = $("toast");
+      window.clearTimeout(toastTimer);
+      $("toast-message").textContent = message;
+      toast.className = `toast show ${kind}`.trim();
+      toast.hidden = false;
+      toastTimer = window.setTimeout(() => { toast.hidden = true; }, 4200);
+    }
+
+    function closeDialog(dialog) {
+      if (typeof dialog.close === "function") dialog.close();
+      else dialog.removeAttribute("open");
+    }
+
+    function openDialog(id) {
+      const dialog = $(id);
+      if (typeof dialog.showModal === "function") dialog.showModal();
+      else dialog.setAttribute("open", "");
+    }
+
+    $("launch-tour").addEventListener("click", () => openDialog("tour-dialog"));
+    $("open-safety").addEventListener("click", () => openDialog("safety-dialog"));
+    $("open-safety-note").addEventListener("click", () => openDialog("safety-dialog"));
+    document.querySelectorAll("[data-close-dialog]").forEach(closeButton => {
+      closeButton.addEventListener("click", () => closeDialog(closeButton.closest("dialog")));
+    });
+    document.querySelectorAll("dialog.modal").forEach(dialog => {
+      dialog.addEventListener("click", event => {
+        if (event.target === dialog) closeDialog(dialog);
+      });
+      dialog.addEventListener("keydown", event => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closeDialog(dialog);
+        }
+      });
+    });
+    $("dismiss-toast").addEventListener("click", () => {
+      window.clearTimeout(toastTimer);
+      $("toast").hidden = true;
+    });
+
+    async function api(url, data, form = false) {
+      const options = {};
+      if (data !== undefined) {
+        options.method = "POST";
+        options.body = form ? data : JSON.stringify(data);
+        if (!form) options.headers = { "Content-Type": "application/json" };
+      }
+      const response = await fetch(url, options);
+      let payload;
+      try {
+        payload = await response.json();
+      } catch {
+        throw new Error(`The server returned an unreadable response (${response.status}).`);
+      }
+      if (!response.ok || payload.error) {
+        throw new Error(payload.error || `Request failed (${response.status}).`);
+      }
+      return payload;
+    }
+
+    const requestBody = extra => ({ id: P.id, language: $("lang").value, ...extra });
+
+    function loading(buttonElement, message, action) {
+      return async () => {
+        buttonElement.disabled = true;
+        const original = buttonElement.textContent;
+        buttonElement.textContent = message;
+        try {
+          await action();
+        } catch (error) {
+          setStatus(error.message || "Something went wrong. Please try again.", "error");
+          notify(error.message || "Something went wrong. Please try again.", "error");
+        } finally {
+          buttonElement.disabled = false;
+          buttonElement.textContent = original;
+        }
+      };
+    }
+
+    function renderTabs() {
+      const nav = $("nav");
+      nav.replaceChildren();
+      for (const [index, name] of tabNames.entries()) {
+        const tab = el("button", name, nav, "tab");
+        tab.type = "button";
+        tab.id = `tab-${index}`;
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-controls", "view");
+        tab.setAttribute("aria-selected", String(name === activeTab));
+        tab.tabIndex = name === activeTab ? 0 : -1;
+        tab.addEventListener("click", () => show(name));
+        tab.addEventListener("keydown", event => {
+          let nextIndex = index;
+          if (event.key === "ArrowRight") nextIndex = (index + 1) % tabNames.length;
+          else if (event.key === "ArrowLeft") nextIndex = (index + tabNames.length - 1) % tabNames.length;
+          else if (event.key === "Home") nextIndex = 0;
+          else if (event.key === "End") nextIndex = tabNames.length - 1;
+          else return;
+          event.preventDefault();
+          const nextName = tabNames[nextIndex];
+          show(nextName);
+          $(`tab-${nextIndex}`).focus();
+        });
+      }
+    }
+
+    async function loadProject(data, isForm = false) {
+      setStatus("Analyzing project…");
+      $("workspace").hidden = true;
+      try {
+        const result = await api("/api/project", data, isForm);
+        P = result;
+        activeTab = "Overview";
+        renderTabs();
+        $("workspace").hidden = false;
+        show("Overview");
+        setStatus(`Ready: ${P.name} · ${Object.keys(P.info).length} source files analyzed.`, "success");
+        notify(`${P.name} is ready to explore.`);
+      } catch (error) {
+        setStatus(error.message || "Could not analyze this project.", "error");
+        notify(error.message || "Could not analyze this project.", "error");
+      }
+    }
+
+    function selectedZip(file) {
+      $("zip-name").textContent = file ? file.name : "";
+    }
+
+    function analyzeZip(file) {
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith(".zip")) {
+        setStatus("Choose a ZIP archive to analyze.", "error");
+        return;
+      }
+      if (file.size > 8000000) {
+        setStatus("This ZIP is larger than the 8 MB limit.", "error");
+        return;
+      }
+      const form = new FormData();
+      form.append("zip", file);
+      loadProject(form, true);
+    }
+
+    $("zip").addEventListener("change", event => {
+      const file = event.target.files[0];
+      selectedZip(file);
+      if (file) analyzeZip(file);
+    });
+
+    $("drop-zone").addEventListener("dragover", event => {
+      event.preventDefault();
+      $("drop-zone").classList.add("dragging");
+    });
+    $("drop-zone").addEventListener("dragleave", event => {
+      if (!$("drop-zone").contains(event.relatedTarget)) $("drop-zone").classList.remove("dragging");
+    });
+    $("drop-zone").addEventListener("drop", event => {
+      event.preventDefault();
+      $("drop-zone").classList.remove("dragging");
+      const file = event.dataTransfer.files[0];
+      selectedZip(file);
+      analyzeZip(file);
+    });
+    $("github-form").addEventListener("submit", event => {
+      event.preventDefault();
+      const url = $("github-url").value.trim();
+      if (!url) {
+        setStatus("Enter a public GitHub repository URL first.", "error");
+        $("github-url").focus();
+        return;
+      }
+      loadProject({ url });
+    });
+
+    function show(name) {
+      activeTab = name;
+      $("view").replaceChildren();
+      for (const tab of $("nav").children) {
+        const selected = tab.textContent === name;
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+      }
+      $("view").setAttribute("aria-labelledby", $("nav").querySelector('[aria-selected="true"]').id);
+      try {
+        const result = tabs[name]();
+        if (result && typeof result.catch === "function") {
+          result.catch(error => setStatus(error.message || "Could not load this section.", "error"));
+        }
+      } catch (error) {
+        setStatus(error.message || "Could not load this section.", "error");
+      }
+    }
+
+    function addAI(task, extra) {
+      const output = el("div", "", $("view"), "output");
+      const ask = button("Ask AI", null, $("view"));
+      ask.onclick = loading(ask, "Thinking…", async () => {
+        output.className = "output";
+        output.textContent = "Generating a response…";
+        const result = await api(`/api/ai/${task}`, requestBody(extra ? extra() : {}));
+        output.textContent = result.text || "The AI returned an empty response.";
+      });
+    }
+
+    function downloadButton(filename, text) {
+      button(`Download ${filename}`, () => {
+        const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = filename;
+        link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        notify(`${filename} downloaded.`);
+      }, $("view"), "secondary");
+    }
+
+    function draw(nodes, edges, label) {
+      const svgNS = "http://www.w3.org/2000/svg";
+      const width = 820;
+      const height = 440;
+      const svg = document.createElementNS(svgNS, "svg");
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+      svg.setAttribute("class", "graph");
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", label);
+      const shown = nodes.slice(0, 24);
+      const positions = {};
+      shown.forEach((node, index) => {
+        const angle = 2 * Math.PI * index / shown.length;
+        positions[node] = [width / 2 + Math.cos(angle) * 260, height / 2 + Math.sin(angle) * 165];
+      });
+      const make = (tag, attributes, parent = svg) => {
+        const element = document.createElementNS(svgNS, tag);
+        for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+        parent.append(element);
+        return element;
+      };
+      const links = edges.filter(([from, to]) => positions[from] && positions[to]).map(([from, to]) => {
+        const [x1, y1] = positions[from];
+        const [x2, y2] = positions[to];
+        const line = make("line", { x1, y1, x2, y2, stroke: "#344761", "stroke-width": 1.5 });
+        make("circle", { cx: x1 + (x2 - x1) * .84, cy: y1 + (y2 - y1) * .84, r: 3, fill: "#fbbf24" });
+        return { from, to, line };
+      });
+      for (const node of shown) {
+        const [x, y] = positions[node];
+        const group = make("g", { class: "graph-node", role: "button", tabindex: 0, "aria-label": `Show connections for ${node}` });
+        make("circle", { cx: x, cy: y, r: 10, fill: "#14b8a6" }, group);
+        const text = make("text", { x, y: y + 26, "text-anchor": "middle" }, group);
+        text.textContent = node.length > 22 ? `${node.slice(0, 19)}…` : node;
+        const select = () => {
+          for (const edge of links) edge.line.setAttribute("stroke", edge.from === node || edge.to === node ? "#5eead4" : "#344761");
+          info.textContent = `${node}: ${P.info[node] ? `${P.info[node].funcs.length} functions, ${P.info[node].classes.length} classes` : "function"}`;
+        };
+        group.addEventListener("click", select);
+        group.addEventListener("keydown", event => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            select();
+          }
+        });
+      }
+      const info = el("p", "Select a node to highlight its connections.", $("view"), "muted small");
+      $("view").append(svg, info);
+      if (nodes.length > shown.length) el("p", `Showing ${shown.length} of ${nodes.length} nodes.`, $("view"), "muted small");
+    }
+
+    async function startQuiz(mode) {
+      const result = await api("/api/viva", requestBody({ mode }));
+      Q = result.questions;
+      questionIndex = 0;
+      askQuestion();
+    }
+
+    function askQuestion() {
+      const question = Q[questionIndex];
+      $("view").replaceChildren();
+      const card = el("section", "", $("view"), "card");
+      el("p", `Question ${questionIndex + 1} of ${Q.length}`, card, "eyebrow");
+      el("h2", question.question, card);
+      const answer = el("textarea", "", card);
+      answer.rows = 5;
+      answer.placeholder = "Write your answer here…";
+      answer.setAttribute("aria-label", "Your answer");
+      const output = el("div", "", card, "output");
+      const actions = el("div", "", card, "action-row");
+      const speechLanguage = { English: "en-IN", Kannada: "kn-IN", Hindi: "hi-IN" }[$("lang").value];
+      button("Read question", () => {
+        if (!("speechSynthesis" in window)) {
+          output.textContent = "Text-to-speech is not supported by this browser.";
+          return;
+        }
+        const utterance = new SpeechSynthesisUtterance(question.question);
+        utterance.lang = speechLanguage;
+        window.speechSynthesis.speak(utterance);
+      }, actions, "secondary");
+      button("Speak answer", () => {
+        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!Recognition) {
+          output.textContent = "Speech input is not supported here. Please type your answer.";
+          return;
+        }
+        const recognition = new Recognition();
+        recognition.lang = speechLanguage;
+        recognition.onresult = event => { answer.value += `${answer.value ? " " : ""}${event.results[0][0].transcript}`; };
+        recognition.onerror = event => { output.textContent = `Voice input error: ${event.error}`; };
+        recognition.start();
+      }, actions, "secondary");
+      const submit = button("Submit answer", null, actions);
+      submit.onclick = loading(submit, "Scoring…", async () => {
+        const result = await api("/api/answer", requestBody({ ...question, answer: answer.value }));
+        output.className = "output";
+        output.textContent = `Score ${result.score}/10 (${result.mode})\n${result.feedback}`;
+      });
+      button(questionIndex + 1 < Q.length ? "Next question" : "Finish", () => {
+        if (questionIndex + 1 < Q.length) {
+          questionIndex += 1;
+          askQuestion();
+        } else {
+          show("Overview");
+        }
+      }, actions, "ghost");
+    }
+
+    function renderFileList(query = "") {
+      const list = $("file-list");
+      list.replaceChildren();
+      const files = Object.entries(P.info).filter(([name]) => name.toLowerCase().includes(query.toLowerCase()));
+      if (!files.length) {
+        el("p", "No files match your search.", list, "muted small");
+        return;
+      }
+      for (const [name, file] of files) {
+        const item = el("div", "", list, "file-item");
+        el("strong", name, item);
+        el("span", `${file.lang} · ${file.lines} lines`, item);
+      }
+    }
+
+    const tabs = {
+      Overview() {
+        const card = el("section", "", $("view"), "card");
+        el("p", "Project overview", card, "eyebrow");
+        el("h2", P.name, card);
+        el("p", "A quick map of the files and languages found in this project.", card, "muted small");
+        const fileCount = Object.keys(P.info).length;
+        const lineCount = Object.values(P.languages).reduce((sum, lines) => sum + lines, 0);
+        const functionCount = Object.values(P.info).reduce((sum, file) => sum + file.funcs.length, 0);
+        const stats = el("div", "", card, "stat-grid");
+        for (const [value, label] of [[fileCount, "Source files"], [lineCount.toLocaleString(), "Lines of code"], [functionCount, "Functions found"]]) {
+          const stat = el("div", "", stats, "stat");
+          el("strong", value, stat, "stat-value");
+          el("span", label, stat, "stat-label");
+        }
+        const languages = el("div", "", card, "action-row");
+        for (const [language, lines] of Object.entries(P.languages)) el("span", `${language} · ${lines.toLocaleString()} lines`, languages, "pill");
+        const toolbar = el("div", "", card, "file-toolbar");
+        el("h3", "Project files", toolbar);
+        const search = el("input", "", toolbar);
+        search.type = "search";
+        search.placeholder = "Filter files…";
+        search.setAttribute("aria-label", "Filter project files by name");
+        const list = el("div", "", card, "file-list");
+        list.id = "file-list";
+        renderFileList();
+        search.addEventListener("input", () => renderFileList(search.value.trim()));
+        addAI("explain");
+      },
+      Architecture() {
+        const card = el("section", "", $("view"), "card");
+        el("h2", "File dependency map", card);
+        draw(P.graph.files, P.graph.deps, "File dependency map");
+        const calls = [...new Set(P.graph.calls.flat())];
+        const callCard = el("section", "", $("view"), "card");
+        el("h2", "Function call map", callCard);
+        if (!calls.length) el("p", "No function-to-function calls were detected.", callCard, "muted small");
+        else draw(calls, P.graph.calls, "Function call map");
+      },
+      Bugs() {
+        const card = el("section", "", $("view"), "card");
+        el("h2", "Static review", card);
+        el("p", "These automated checks are suggestions, not a complete security audit.", card, "muted small");
+        const output = el("div", "", card, "output");
+        output.textContent = P.bugs.length ? P.bugs.join("\n") : "No issues found by the static checks.";
+        addAI("bugs");
+      },
+      Docs() {
+        const card = el("section", "", $("view"), "card");
+        el("h2", "Generated project notes", card);
+        downloadButton("README.md", P.docs);
+        el("pre", P.docs, card, "code-output");
+        addAI("docs");
+      },
+      Tests() {
+        const card = el("section", "", $("view"), "card");
+        el("h2", "Test starter", card);
+        el("p", "Download the generated skeleton and fill in expected values and edge cases.", card, "muted small");
+        downloadButton("test_project.py", P.tests);
+        el("pre", P.tests, card, "code-output");
+        addAI("tests");
+      },
+      Chat() {
+        const card = el("section", "", $("view"), "card");
+        el("h2", "Ask about this project", card);
+        el("p", "Ask a question using names or concepts found in the code.", card, "muted small");
+        const input = el("input", "", card);
+        input.placeholder = "e.g. How does the project load a ZIP?";
+        input.setAttribute("aria-label", "Question about the project");
+        const output = el("div", "", card, "output");
+        const ask = button("Ask question", null, card);
+        ask.onclick = loading(ask, "Searching…", async () => {
+          output.className = "output";
+          output.textContent = "Searching the project…";
+          const result = await api("/api/ai/chat", requestBody({ question: input.value }));
+          output.textContent = result.text || "No answer was returned.";
+        });
+      },
+      Viva() {
+        const card = el("section", "", $("view"), "card");
+        el("h2", "Practice explaining your code", card);
+        el("p", "Get questions based on the functions in your project. You can type or use browser speech input.", card, "muted small");
+        const start = button("Start practice", null, card);
+        start.onclick = loading(start, "Preparing…", () => startQuiz("viva"));
+        const interview = button("Interview mode", null, card, "secondary");
+        interview.onclick = loading(interview, "Preparing…", () => startQuiz("interview"));
+      },
+      async Dashboard() {
+        const card = el("section", "", $("view"), "card");
+        el("h2", "Practice dashboard", card);
+        const scores = el("div", "Loading scores…", card, "muted small");
+        const weak = el("div", "", card);
+        try {
+          const data = await api("/api/dashboard");
+          scores.replaceChildren();
+          if (!data.scores.length) el("p", "Your answer scores will appear here after a viva practice.", scores, "muted small");
+          for (const [index, score] of data.scores.entries()) {
+            const row = el("div", "", scores, "score-row");
+            el("span", `Attempt ${index + 1}`, row);
+            const track = el("div", "", row, "score-track");
+            el("div", "", track, "score-fill").style.width = `${Math.max(0, Math.min(10, score)) * 10}%`;
+            el("strong", `${score}/10`, row);
+          }
+          el("h3", "Topics to revisit", weak);
+          const topics = data.weak.map(([topic, average]) => `${topic} · average ${average}/10`);
+          el("p", topics.length ? topics.join("\n") : "No weak topics recorded yet.", weak, "muted small");
+        } catch (error) {
+          scores.className = "output error";
+          scores.textContent = error.message;
+        }
+      },
+      "Code Lab"() {
+        const card = el("section", "", $("view"), "card");
+        el("h2", "Test a Python snippet", card);
+        el("p", "Add Python code and one assert statement per line.", card, "muted small");
+        const codeLabel = el("label", "Python code", card, "field-label");
+        codeLabel.htmlFor = "lab-code";
+        const code = el("textarea", "", card);
+        code.id = "lab-code";
+        code.rows = 8;
+        code.placeholder = "def add(a, b):\n    return a + b";
+        code.setAttribute("spellcheck", "false");
+        const testsLabel = el("label", "Tests", card, "field-label");
+        testsLabel.htmlFor = "lab-tests";
+        testsLabel.style.display = "block";
+        testsLabel.style.marginTop = "14px";
+        const tests = el("textarea", "", card);
+        tests.id = "lab-tests";
+        tests.rows = 4;
+        tests.placeholder = "assert add(2, 3) == 5\nassert add(-1, 1) == 0";
+        tests.setAttribute("spellcheck", "false");
+        const output = el("div", "", card, "output");
+        const actions = el("div", "", card, "action-row");
+        button("Load demo", () => {
+          code.value = "def add(a, b):\n    return a - b";
+          tests.value = "assert add(2, 3) == 5\nassert add(-1, 1) == 0";
+          output.textContent = "Demo loaded. The tests intentionally fail so you can try the repair flow.";
+          notify("Demo loaded. Its tests intentionally fail so you can try a repair.");
+        }, actions, "ghost");
+        const run = button("Run tests", null, actions);
+        const repair = button("Repair with AI", null, actions, "secondary");
+        const execute = endpoint => async () => {
+          if (!code.value.trim() || !tests.value.trim()) {
+            output.className = "output error";
+            output.textContent = "Enter Python code and at least one test first.";
+            return;
+          }
+          output.className = "output";
+          output.textContent = "Running tests…";
+          const result = await api(`/api/${endpoint}`, { code: code.value, tests: tests.value });
+          output.replaceChildren();
+          for (const item of result.results) {
+            el("div", `${item.passed ? "PASS" : "FAIL"} · ${item.test}${item.error ? `\n${item.error}` : ""}`, output, `result-line ${item.passed ? "pass" : "fail"}`);
+          }
+          if (result.review) {
+            const review = el("div", "", output, "output");
+            review.textContent = result.review.length ? `Code review:\n${result.review.join("\n")}` : "Static review found no issues.";
+          }
+          if (result.code) {
+            const fix = el("pre", "", output, "code-output");
+            fix.textContent = `${result.verified ? "Verified fix" : "Unverified suggestion"}:\n\n${result.code}`;
+            if (result.verified) code.value = result.code;
+          }
+        };
+        run.onclick = loading(run, "Running…", execute("check"));
+        repair.onclick = loading(repair, "Repairing…", execute("repair"));
+        el("p", "Code Lab executes your snippet on this computer. Only run code you trust.", card, "warning");
+      }
+    };
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.documentElement.style.scrollBehavior = "auto";
+    }
+  </script>
+</body>
+</html>
