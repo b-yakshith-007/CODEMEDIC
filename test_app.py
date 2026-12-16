@@ -11,6 +11,10 @@ check("empty input rejected", c.post("/api/check", json={}).status_code == 400)
 check("repair without key explains why", c.post("/api/repair", json={"code": bad, "tests": t}).status_code == 503)
 m.ask_model = lambda p: "def add(a, b):\n    return a + b"   # stand-in for the AI
 check("repair loop verifies a fix (simulated AI)", m.repair(bad, t)[1][0]["passed"])
+check("debug without code rejected", c.post("/api/ai/debug", json={"code": ""}).status_code == 400)
+m.ask_model = lambda p: "The cause is an indexing mistake.\n\n```python\nprint(items[0])\n```"
+debug_result = c.post("/api/ai/debug", json={"code": "print(items[1])", "error": "IndexError", "language": "English"})
+check("AI debugger analyzes standalone code", debug_result.status_code == 200 and "cause" in debug_result.json["text"])
 
 # project features
 import io, zipfile, project as P
